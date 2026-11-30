@@ -202,12 +202,13 @@ npm.cmd run seed:ub -- --clean --clean-tests
 
 Satu perintah ini menyiapkan data untuk **semua layar**. Semua listing milik Maya atau Budi,
 berfoto ilustrasi dari `dummy/photos` (disalin ke `uploads/foods/`), dan aman dijalankan ulang
-(listing yang sama diperbarui, tidak digandakan). Tenggat tiap listing 30 jam lebih setelah
-skrip dijalankan, jadi **jalankan pagi hari demo**.
+(listing yang sama diperbarui, tidak digandakan). Tenggat tiap listing sekitar 26 sampai 30 hari
+setelah skrip dijalankan, jadi data tetap tampil sebulan ke depan. Jalankan ulang kapan saja untuk
+menyegarkan tenggatnya.
 
 | food_id | Status | Tampil di | Gunanya di demo |
 | ------- | ------ | --------- | --------------- |
-| `food_ub01` - `food_ub12` | approved + available | Jelajah (12 pin di sekitar kampus UB) dan Donasi Saya milik Maya/Budi | Peta penuh pin berwarna; tombol "Tandai dipesan" dan "Batalkan donasi" |
+| `food_ub01` - `food_ub12` dan `food_ub31` - `food_ub58` | approved + available | Jelajah (40 pin di sekitar kampus UB dan Kota Malang, semua kategori) dan Donasi Saya milik Maya/Budi | Peta penuh pin berwarna; tombol "Tandai dipesan" dan "Batalkan donasi" |
 | `food_ub21`, `food_ub22`, `food_ub23` | pending | Antrean Verifikasi (admin); Donasi Saya (chip "Menunggu verifikasi") | Admin menyetujui atau menolak langsung di app |
 | `food_ub24` | rejected (alasan terisi) | Donasi Saya milik Maya | Banner "Ditolak admin" dan tombol Edit |
 | `food_ub25` | approved + reserved | Donasi Saya milik Budi (chip "Dipesan") | Tombol "Sudah diambil" dan "Tersedia lagi" |
