@@ -8,7 +8,6 @@ const volunteersRouter = require('./volunteers');
 
 const router = express.Router();
 
-// Development helper only: the production API should not advertise its surface.
 if (process.env.NODE_ENV !== 'production') {
   router.get('/', (req, res) => {
     res.json({
@@ -48,7 +47,6 @@ router.get('/health', (req, res) => {
   });
 });
 
-// auth.js declares /register and /login itself, so it mounts at the API root.
 router.use(authRouter);
 router.use('/me', meRouter);
 router.use('/foods', foodsRouter);

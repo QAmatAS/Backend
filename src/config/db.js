@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 
-// Local MongoDB by default. Override with MONGODB_URI in .env for Atlas or another host.
 const DEFAULT_URI = 'mongodb://localhost:27017/backend';
 
 async function connectDB(uri = process.env.MONGODB_URI || DEFAULT_URI) {

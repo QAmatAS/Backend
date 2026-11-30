@@ -3,13 +3,6 @@ const mongoose = require('mongoose');
 const STATUSES = ['available', 'reserved', 'picked_up', 'expired', 'cancelled'];
 const VERIFICATION_STATUSES = ['pending', 'approved', 'rejected'];
 
-// ---------------------------------------------------------------------------
-// Nested schemas (_id: false keeps the JSON identical to the API contract)
-// ---------------------------------------------------------------------------
-
-// GeoJSON twin of `coordinates`, in [longitude, latitude] order. A 2dsphere
-// index cannot be built on the { latitude, longitude } object, so this copy
-// exists purely for geospatial queries and is never returned by toPublic().
 const geoPointSchema = new mongoose.Schema(
   {
     type: {
@@ -81,8 +74,6 @@ const foodDetailsSchema = new mongoose.Schema(
       required: [true, 'quantity_portions is required'],
       min: [1, 'quantity_portions must be at least 1'],
     },
-    // Free string on purpose: contributors use "porsi", "kotak", "bungkus", and
-    // a closed enum would just block real cases. Never used for stock maths.
     quantity_unit: {
       type: String,
       trim: true,
@@ -116,7 +107,6 @@ const locationSchema = new mongoose.Schema(
     },
     geo: {
       type: geoPointSchema,
-      // Internal: excluded from every normal query and from toPublic().
       select: false,
     },
     pickup_notes: { type: String, default: '', trim: true, maxlength: 1000 },
@@ -125,13 +115,8 @@ const locationSchema = new mongoose.Schema(
   { _id: false }
 );
 
-// ---------------------------------------------------------------------------
-// Root schema
-// ---------------------------------------------------------------------------
-
 const foodItemListingSchema = new mongoose.Schema(
   {
-    // Human readable business id, e.g. "food_8821". The Mongo _id is separate.
     food_id: {
       type: String,
       required: [true, 'food_id is required'],
@@ -186,18 +171,12 @@ const foodItemListingSchema = new mongoose.Schema(
 );
 
 foodItemListingSchema.index({ status: 1, created_at: -1 });
-// Lets the expiry sweep (run on most reads) find overdue listings without
-// scanning the whole collection.
 foodItemListingSchema.index({ status: 1, 'food_details.expiry_timestamp': 1 });
 foodItemListingSchema.index({ 'location.geo': '2dsphere' });
 
 foodItemListingSchema.statics.STATUSES = STATUSES;
 foodItemListingSchema.statics.VERIFICATION_STATUSES = VERIFICATION_STATUSES;
 
-// True when `err` is a MongoDB duplicate-key error (code 11000) raised by the
-// unique index on `field`. Telling the indexes apart matters: a clash on _id
-// means "this exact listing is already archived", while a clash on food_id
-// means a *different* archived listing owns the same business id.
 function isDuplicateKeyOn(err, field) {
   if (!err || err.code !== 11000) return false;
 
@@ -205,17 +184,12 @@ function isDuplicateKeyOn(err, field) {
     return Object.prototype.hasOwnProperty.call(err.keyPattern, field);
   }
 
-  // Fallback for errors that only describe the index in their message.
   const message = String(err.message || '');
   return field === '_id'
     ? message.includes('index: _id_')
     : message.includes(`index: ${field}_`);
 }
 
-// Raw insert into the archive: an archived record must be preserved exactly as
-// stored, even if an older document would not pass today's schema validation.
-// A duplicate _id is not an error here, it only means a previous sweep already
-// wrote this document before it stopped.
 async function insertArchived(doc) {
   try {
     await ExpiredListing.collection.insertOne(doc);
@@ -224,8 +198,6 @@ async function insertArchived(doc) {
   }
 }
 
-// Copies one overdue listing into the archive, then removes it from the source
-// collection. Returns true when this call completed the move.
 async function archiveListing(Source, listing, staleFilter, now) {
   const archived = listing.toObject();
   archived.status = 'expired';
@@ -236,15 +208,10 @@ async function archiveListing(Source, listing, staleFilter, now) {
   } catch (err) {
     if (!isDuplicateKeyOn(err, 'food_id')) throw err;
 
-    // A different archived listing already uses this food_id (for example a
-    // client reused it). Keep both instead of losing this one: the suffix is
-    // what lets the unique index accept the copy.
     archived.food_id = `${listing.food_id}~${listing._id}`;
     await insertArchived(archived);
   }
 
-  // Delete only if the listing is still overdue. A concurrent edit (status
-  // changed, expiry extended) must win over the sweep.
   const removed = await Source.deleteOne({
     _id: listing._id,
     $or: staleFilter.$or,
@@ -252,9 +219,6 @@ async function archiveListing(Source, listing, staleFilter, now) {
 
   if (removed.deletedCount === 1) return true;
 
-  // Nothing was deleted: either another sweep already finished this listing
-  // (keep the archive copy), or the listing changed and is no longer overdue
-  // (the archive copy must go, otherwise it exists in both collections).
   if (await Source.exists({ _id: listing._id })) {
     await ExpiredListing.deleteOne({ _id: listing._id });
   }
@@ -262,25 +226,9 @@ async function archiveListing(Source, listing, staleFilter, now) {
   return false;
 }
 
-// Moves listings whose consumption deadline has passed into the "Expired"
-// archive collection, so `food_items` only ever holds food that is still
-// actionable. Called on read, which keeps the database truthful even when no
-// background job is running.
-//
-// Safe to run at any time and from many requests at once: the copy is written
-// to the archive BEFORE the source is deleted, so a crash in between leaves a
-// duplicate (cleaned up by the next sweep) and never a missing listing.
-//
-// This function never throws. A failure is logged and the listing simply
-// stays where it is until the next sweep, so a read endpoint is never turned
-// into a 500 by the housekeeping that runs in front of it.
 foodItemListingSchema.statics.expireStale = async function expireStale(now = new Date()) {
-  // The archive model shares this schema, and therefore this static. Sweeping
-  // the archive into itself would make no sense.
   if (this.modelName === 'ExpiredListing') return 0;
 
-  // Anything already marked expired, plus anything whose deadline has passed
-  // while still available or reserved.
   const staleFilter = {
     $or: [
       { status: 'expired' },
@@ -294,9 +242,6 @@ foodItemListingSchema.statics.expireStale = async function expireStale(now = new
   let moved = 0;
 
   try {
-    // No limit on purpose: a read must finish the sweep before it answers,
-    // otherwise the very response that triggered the sweep could still contain
-    // expired food (and the correction would only land on the next request).
     const stale = await this.find(staleFilter).select('+location.geo');
 
     for (const listing of stale) {
@@ -313,9 +258,6 @@ foodItemListingSchema.statics.expireStale = async function expireStale(now = new
   return moved;
 };
 
-// Keeps location.geo in step with location.coordinates for every write path
-// (API create/patch, seeds, future imports). Runs before validation so the
-// index never sees a half-written point.
 foodItemListingSchema.pre('validate', function syncGeoPoint() {
   const coordinates = this.location && this.location.coordinates;
 
@@ -337,8 +279,6 @@ function toIsoString(value) {
   return value ? new Date(value).toISOString() : null;
 }
 
-// Shape sent to API clients: exactly the documented snake_case JSON, with the
-// internal Mongo fields (_id, __v) hidden.
 foodItemListingSchema.methods.toPublic = function toPublic() {
   const details = this.food_details || {};
   const location = this.location || {};
@@ -382,9 +322,6 @@ foodItemListingSchema.methods.toPublic = function toPublic() {
 
 const FoodItemListing = mongoose.model('FoodItemListing', foodItemListingSchema);
 
-// Archive for listings that passed their consumption deadline. Same schema, so
-// the stored shape is identical; the explicit collection name keeps the
-// capitalised "Expired" the API consumers expect.
 const ExpiredListing = mongoose.model('ExpiredListing', foodItemListingSchema, 'Expired');
 
 module.exports = FoodItemListing;

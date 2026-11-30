@@ -5,8 +5,6 @@ const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const User = require('./models/User');
 
-// Promotes a single account so the in-app admin mode can approve listings.
-// Safe to re-run; change the target with ADMIN_EMAIL in .env.
 const targetEmail = String(process.env.ADMIN_EMAIL || 'alice@example.com')
   .trim()
   .toLowerCase();

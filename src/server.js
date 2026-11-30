@@ -22,7 +22,6 @@ async function startServer({ port = PORT, host = HOST } = {}) {
   });
 }
 
-// Close the HTTP server and the database connection on Ctrl+C / container shutdown.
 function installShutdownHandlers(server, onShutdown) {
   async function shutdown() {
     console.log('Shutting down server...');

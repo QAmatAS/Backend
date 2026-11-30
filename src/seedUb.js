@@ -8,21 +8,6 @@ const { connectDB } = require('./config/db');
 const FoodItemListing = require('./models/FoodItemListing');
 const User = require('./models/User');
 
-// Demo donations around the Universitas Brawijaya campus (Jl. Veteran, Malang), so the app's
-// map opens on realistic, active listings. Every listing is approved and available, and stays
-// active for 30+ hours after the script runs (so it still lasts through the demo day). Re-running refreshes the dates (same food_id),
-// it never duplicates.
-//
-//   npm run seed:ub               add / refresh the 12 listings
-//   npm run seed:ub -- --clean    also remove the older demo listings (food_demo*, food_live*)
-//
-// Owners are the Maya and Budi accounts from `npm run seed` (run that first, otherwise the
-// detail screen has no contact number for the WhatsApp button).
-//
-// Coordinates are approximate points around the faculties, not surveyed locations.
-// Photos are illustrations in dummy/photos; they are copied to uploads/foods/ so they are
-// served at /uploads/foods/<file> like any real upload.
-
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
@@ -126,8 +111,6 @@ const UB_LISTINGS = [
     location_name: 'Kantin Sekolah Vokasi UB', address_text: 'Jl. Veteran, Ketawanggede, Lowokwaru, Malang',
     latitude: -7.95125, longitude: 112.6133, pickup_notes: 'Di meja depan kantin, dalam tas kertas putih.',
   },
-  // ---- Contoh status lain, supaya setiap layar punya isi saat demo. Tidak muncul di peta. ----
-  // Antrean verifikasi admin (belum disetujui).
   {
     food_id: 'food_ub21', photo: 'pecel', contributor_id: MAYA, hours: 30, verification: 'pending',
     title: 'Lontong Sayur Pagi',
@@ -152,7 +135,6 @@ const UB_LISTINGS = [
     location_name: 'Gedung F FILKOM', address_text: 'Jl. Veteran No. 8, Ketawanggede, Lowokwaru, Malang',
     latitude: -7.9527, longitude: 112.6149, pickup_notes: 'Tanya resepsionis lantai 1.',
   },
-  // Ditolak admin, lengkap dengan alasan.
   {
     food_id: 'food_ub24', photo: 'donat', contributor_id: MAYA, hours: 30, verification: 'rejected',
     rejection_reason: 'Foto makanan tidak jelas, mohon unggah ulang.',
@@ -162,7 +144,6 @@ const UB_LISTINGS = [
     location_name: 'Toko Kue Merjosari', address_text: 'Jl. Raya Mulyorejo, Malang',
     latitude: -7.9486, longitude: 112.6020, pickup_notes: 'Ambil di kasir.',
   },
-  // Sudah disetujui tetapi tidak lagi tersedia di Jelajah.
   {
     food_id: 'food_ub25', photo: 'mie_goreng', contributor_id: BUDI, hours: 33, status: 'reserved',
     title: 'Nasi Goreng Kampung',
@@ -193,7 +174,6 @@ const PHOTO_SOURCE_DIR = path.join(__dirname, '..', 'dummy', 'photos');
 const PHOTO_TARGET_DIR = path.join(__dirname, '..', 'uploads', 'foods');
 const PHOTO_URL_PREFIX = '/uploads/foods';
 
-/** Copies the listing's illustration into uploads/foods and returns its public URL path. */
 function publishPhoto(name) {
   const fileName = `seed_${name}.jpg`;
   fs.mkdirSync(PHOTO_TARGET_DIR, { recursive: true });
@@ -201,10 +181,6 @@ function publishPhoto(name) {
   return `${PHOTO_URL_PREFIX}/${fileName}`;
 }
 
-/**
- * Turns the compact definitions into full documents. Dates are relative to `now`: created a
- * little while ago (newest first), approved a few minutes later, expiring `hours` from now.
- */
 function buildUbListings(now = new Date(), photoUrlFor = (name) => `${PHOTO_URL_PREFIX}/seed_${name}.jpg`) {
   return UB_LISTINGS.map((def, index) => {
     const createdAt = new Date(now.getTime() - (index * 9 + 5) * MINUTE);
@@ -256,11 +232,6 @@ async function removeOldDemoListings() {
   console.log(`Removed old demo listings: ${active.deletedCount} active, ${archived.deletedCount} archived.`);
 }
 
-/**
- * Removes listings the team created while testing ("test", "test 2", "test 3 minuman",
- * "Notification Reboot Test 2", ...). Only runs with --clean-tests and only matches titles that
- * START with "test" or "notification reboot test", so the seeded demo data is never touched.
- */
 const TEST_TITLE = /^(test\b|notification reboot test)/i;
 
 async function removeTestListings() {
@@ -277,7 +248,6 @@ async function removeTestListings() {
 async function seedUb({ clean, cleanTests }) {
   await connectDB();
 
-  // Wait for the unique food_id index before inserting.
   await FoodItemListing.init();
 
   const ownerIds = [...new Set(UB_LISTINGS.map((def) => def.contributor_id))];
@@ -306,8 +276,6 @@ async function seedUb({ clean, cleanTests }) {
   let updated = 0;
 
   for (const listing of listings) {
-    // A previous run may already have been archived once it expired. Remove that copy (and any
-    // renamed "food_ub01~<id>" leftovers) so the id is free again.
     await FoodItemListing.Expired.deleteMany({
       food_id: new RegExp(`^${listing.food_id}(~.*)?$`),
     });

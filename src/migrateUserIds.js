@@ -5,16 +5,9 @@ const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const User = require('./models/User');
 
-// Gives every user created before the user_id field existed a stable id, and
-// fills in the defaults that Mongoose only applies at document level (which
-// never reaches the stored document of an older record).
-//
-// Safe to re-run: documents that already look right are skipped.
 async function migrate() {
   await connectDB();
 
-  // Read through the raw driver so Mongoose's in-memory defaults cannot hide a
-  // field that is actually missing from the database.
   const users = await User.collection.find({}).toArray();
   let updated = 0;
 
@@ -35,7 +28,6 @@ async function migrate() {
     );
   }
 
-  // Build the new indexes now that no document is missing user_id.
   await User.syncIndexes();
 
   console.log(`\nBackfilled ${updated} of ${users.length} user(s). Indexes synced.`);

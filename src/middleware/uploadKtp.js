@@ -4,17 +4,11 @@ const fsp = require('fs/promises');
 const path = require('path');
 const multer = require('multer');
 
-// KTP photos are identity documents, so they live OUTSIDE the public /uploads
-// folder (which Express serves to everybody without a login):
-//   <project>/private_uploads/ktp/ktp_<user_id>_<8 hex>.<ext>
-// The only way to read one is GET /api/volunteers/:id/ktp, which checks the
-// caller first. The folder is created on the first upload, not at boot.
 const PRIVATE_ROOT = path.join(__dirname, '..', '..', 'private_uploads');
 const ktpDir = path.join(PRIVATE_ROOT, 'ktp');
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Only real image types, with the extension decided by us (never by the client).
 const MIME_EXTENSIONS = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -22,8 +16,6 @@ const MIME_EXTENSIONS = {
   'image/webp': '.webp',
 };
 
-// The exact shape of every file name this server generates. Anything else read
-// from the database is treated as untrusted and never touches the disk.
 const KTP_FILENAME_PATTERN = /^ktp_[A-Za-z0-9_-]{1,64}_[0-9a-f]{8}\.(jpg|png|webp)$/;
 
 function sanitizeId(value) {
@@ -60,7 +52,6 @@ function fileFilter(req, file, cb) {
   cb(null, true);
 }
 
-// One KTP photo per application (multipart field name: ktp).
 const uploadKtp = multer({
   storage,
   fileFilter,
@@ -70,10 +61,6 @@ const uploadKtp = multer({
   },
 });
 
-/**
- * Removes a stored KTP file, but only when the name is one this server generated.
- * Returns true when a file name was valid (whether or not the file still existed).
- */
 async function removeKtpFile(name) {
   if (!isKtpFilename(name)) return false;
 

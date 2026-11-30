@@ -5,15 +5,9 @@ const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const FoodItemListing = require('./models/FoodItemListing');
 
-// Fills in location.geo for listings stored before the field existed. Documents
-// without it are invisible to $near / $geoWithin, so this is what makes older
-// listings appear in the Explore radius queries.
-//
-// Safe to re-run: documents that already have a point are skipped.
 async function migrate() {
   await connectDB();
 
-  // Raw driver so Mongoose defaults cannot mask a missing stored field.
   const missing = await FoodItemListing.collection
     .find({ 'location.geo': { $exists: false } })
     .toArray();
@@ -47,7 +41,6 @@ async function migrate() {
     updated += 1;
   }
 
-  // Create the 2dsphere index now that the points exist.
   await FoodItemListing.syncIndexes();
 
   console.log(`\nBackfilled geo for ${updated} of ${missing.length} listing(s). Indexes synced.`);
