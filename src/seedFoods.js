@@ -5,8 +5,6 @@ const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const FoodItemListing = require('./models/FoodItemListing');
 
-// Full API payloads (same shape as POST /api/foods) for 10 listings around
-// Kecamatan Lowokwaru, Kota Malang. Edit the JSON file to change the data.
 const demoListings = require('../dummy/food-listings.json');
 
 function shiftDate(value, offsetMs) {
@@ -18,10 +16,6 @@ function shiftDate(value, offsetMs) {
   return new Date(date.getTime() + offsetMs);
 }
 
-// Demo data should look current whenever it is seeded. Every date is moved by
-// one offset so the newest listing becomes "now" and the gaps between
-// created_at, expiry_timestamp and verified_at are preserved. Without this the
-// hard-coded dates go stale and every listing is already expired.
 function withFreshDates(listing, offsetMs) {
   return {
     ...listing,
@@ -40,7 +34,6 @@ function withFreshDates(listing, offsetMs) {
 async function seed() {
   await connectDB();
 
-  // Wait for the unique food_id index before inserting.
   await FoodItemListing.init();
 
   const newestCreatedAt = Math.max(
@@ -56,7 +49,6 @@ async function seed() {
     const existing = await FoodItemListing.findOne({ food_id: listing.food_id });
 
     if (existing) {
-      // Same food_id: refresh the document instead of duplicating it.
       existing.set(listing);
       await existing.save();
       updated += 1;

@@ -4,9 +4,6 @@ const fsp = require('fs/promises');
 const path = require('path');
 const multer = require('multer');
 
-// Files are stored on this server, outside of the database:
-//   <project>/uploads/foods/<generated-name>.<ext>
-//   <project>/uploads/avatars/avatar_<user_id>_<random>.<ext>
 const UPLOADS_ROOT = path.join(__dirname, '..', '..', 'uploads');
 const uploadDir = path.join(UPLOADS_ROOT, 'foods');
 const avatarUploadDir = path.join(UPLOADS_ROOT, 'avatars');
@@ -14,14 +11,11 @@ const avatarUploadDir = path.join(UPLOADS_ROOT, 'avatars');
 fs.mkdirSync(uploadDir, { recursive: true });
 fs.mkdirSync(avatarUploadDir, { recursive: true });
 
-// Public URL prefixes used in photo_urls / avatar_url. Do not include the host,
-// so the same value works from localhost, a LAN IP or a localtunnel URL.
 const UPLOAD_URL_PREFIX = '/uploads/foods';
 const AVATAR_URL_PREFIX = '/uploads/avatars';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB per file
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Only real image types, with the extension decided by us (never by the client).
 const MIME_EXTENSIONS = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -54,13 +48,10 @@ const uploadFoodPhotos = multer({
   fileFilter,
   limits: {
     fileSize: MAX_FILE_SIZE,
-    files: 5, // max 5 photos per listing
+    files: 5,
   },
 });
 
-// One avatar per upload, named after the owner so the previous file is easy to
-// find and delete. The random suffix busts client-side image caches, which would
-// otherwise keep showing the old photo when the URL stayed the same.
 const avatarStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, avatarUploadDir),
   filename: (req, file, cb) => {
@@ -87,11 +78,6 @@ function sanitizeId(value) {
   return cleaned || 'unknown';
 }
 
-/**
- * Renames freshly uploaded files to Image_<food_id>.<ext> (the format requested
- * by the API contract). Extra photos get _2, _3, ... suffixes so they stay
- * unique. Runs after the request body is parsed, so the food_id is known.
- */
 async function renameUploadedPhotos(files, foodId) {
   if (!files || files.length === 0) return files;
 
@@ -103,7 +89,6 @@ async function renameUploadedPhotos(files, foodId) {
     const name = index === 0 ? `${base}${extension}` : `${base}_${index + 1}${extension}`;
     const destination = path.join(uploadDir, name);
 
-    // Replacing a previous upload for the same food_id is allowed.
     await fsp.rm(destination, { force: true });
     await fsp.rename(file.path, destination);
 
@@ -114,12 +99,6 @@ async function renameUploadedPhotos(files, foodId) {
   return files;
 }
 
-/**
- * True only for a file name this server generated for `userId`:
- * avatar_<user_id>_<8 hex>.<ext>. Matching the whole name (not just a prefix)
- * also stops one user_id from matching files of a longer user_id that happens
- * to start with it.
- */
 function isAvatarFileOf(userId, filename) {
   if (typeof filename !== 'string' || !userId) return false;
 
@@ -127,10 +106,6 @@ function isAvatarFileOf(userId, filename) {
   return new RegExp(`^avatar_${owner}_[0-9a-f]{8}\\.(jpg|png|webp|gif)$`).test(filename);
 }
 
-/**
- * Removes the avatar files belonging to one user. `keepFilename` protects the
- * file that was just uploaded, so replacing an avatar does not delete itself.
- */
 async function removeUserAvatars(userId, keepFilename) {
   let names;
   try {
@@ -153,12 +128,6 @@ async function removeUserAvatars(userId, keepFilename) {
   return removed;
 }
 
-/**
- * Removes a single stored avatar, but only if it belongs to `userId`. The URL
- * comes from the profile (a user can type anything into avatar_url), so it is
- * never trusted: external URLs, other folders and other users' files are all
- * ignored, and nothing is deleted when the owner is unknown.
- */
 async function removeAvatarFile(url, userId) {
   if (typeof url !== 'string' || !url.startsWith(`${AVATAR_URL_PREFIX}/`)) return false;
 

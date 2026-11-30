@@ -3,7 +3,6 @@ const mongoose = require('mongoose');
 
 const STATUSES = ['pending', 'approved', 'rejected'];
 
-// Human readable id, e.g. "vol_a1b2c3d4" (same style as food_id / user_id).
 function generateVolunteerId() {
   return `vol_${crypto.randomBytes(4).toString('hex')}`;
 }
@@ -21,9 +20,6 @@ const reviewSchema = new mongoose.Schema(
   { _id: false }
 );
 
-// One document per account (unique user_id). A rejected applicant who applies
-// again updates the same document back to "pending" instead of adding a second
-// one, so the unique index also settles double submits.
 const volunteerSchema = new mongoose.Schema(
   {
     volunteer_id: {
@@ -47,7 +43,6 @@ const volunteerSchema = new mongoose.Schema(
       minlength: [2, 'full_name must be at least 2 characters'],
       maxlength: [100, 'full_name must be at most 100 characters'],
     },
-    // Stored normalised (+62...), see normalizeWhatsapp in routes/volunteers.js.
     whatsapp: {
       type: String,
       required: [true, 'whatsapp is required'],
@@ -62,7 +57,6 @@ const volunteerSchema = new mongoose.Schema(
       maxlength: [254, 'email must be at most 254 characters'],
       match: [/^\S+@\S+\.\S+$/, 'email is invalid'],
     },
-    // File name only (inside private_uploads/ktp). Never sent to clients.
     ktp_file: {
       type: String,
       required: [true, 'ktp_file is required'],
@@ -88,14 +82,11 @@ const volunteerSchema = new mongoose.Schema(
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 );
 
-// Admin queue: filter by status, newest first.
 volunteerSchema.index({ status: 1, submitted_at: -1 });
 
 volunteerSchema.statics.STATUSES = STATUSES;
 volunteerSchema.statics.generateVolunteerId = generateVolunteerId;
 
-// Shape sent to API clients. The stored file name stays on the server; clients
-// get a flag and the (authenticated) URL to fetch the image.
 volunteerSchema.methods.toPublic = function toPublic() {
   const review = this.review || {};
 

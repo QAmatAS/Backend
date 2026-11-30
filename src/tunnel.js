@@ -4,12 +4,8 @@ const localtunnel = require('localtunnel');
 
 const { startServer, installShutdownHandlers, PORT } = require('./server');
 
-// Fixed public name so the mobile app can keep one base URL between restarts.
-// Override with TUNNEL_SUBDOMAIN in .env if this name is already taken.
 const DEFAULT_SUBDOMAIN = 'spoonshare-test-tunnel';
 
-// Usage: npm run tunnel
-// Starts the API as usual, then exposes it through a public localtunnel URL.
 async function main() {
   const server = await startServer();
 
@@ -21,7 +17,6 @@ async function main() {
   try {
     tunnel = await localtunnel({ port: PORT, subdomain });
   } catch (err) {
-    // Keep the local API usable even when the tunnel service is unreachable.
     console.error('Failed to open localtunnel:', err.message);
     console.error(`Requested subdomain: ${subdomain}`);
     console.error(`The API is still running locally at http://localhost:${PORT}`);
@@ -29,8 +24,6 @@ async function main() {
     return;
   }
 
-  // localtunnel can hand back a different name when the requested one is busy,
-  // which would silently break the base URL configured in the app.
   if (tunnel.url !== expectedUrl) {
     console.warn(`Warning: requested ${expectedUrl} but got ${tunnel.url}`);
     console.warn('Set TUNNEL_SUBDOMAIN in .env to another free name.');

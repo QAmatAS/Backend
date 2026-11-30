@@ -21,12 +21,6 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * Turns the ways people type an Indonesian WhatsApp number into one canonical
- * form (+62...). Returns null when the result is not a plausible number.
- *   "0812-3456-7890" -> "+6281234567890"      "62812..." -> "+62812..."
- *   "+62 812 3456 7890" -> "+6281234567890"   "0062812..." -> "+62812..."
- */
 function normalizeWhatsapp(raw) {
   const compact = String(raw).replace(/[\s().-]/g, '');
   let normalized = compact;
@@ -38,11 +32,6 @@ function normalizeWhatsapp(raw) {
   return PHONE_PATTERN.test(normalized) ? normalized : null;
 }
 
-/**
- * The application travels as multipart: the fields as JSON in `data` (same idea
- * as POST /api/foods) next to the `ktp` file. Plain form fields are accepted too,
- * which keeps curl/PowerShell tests short.
- */
 function parseApplicationBody(req) {
   const body = req.body || {};
 
@@ -59,10 +48,6 @@ function parseApplicationBody(req) {
   }
 }
 
-/**
- * Validates and normalises the three text fields. Every field must be a string:
- * a JSON number or object is a 400, never a crash further down.
- */
 function validateApplication(source) {
   if (!isPlainObject(source)) {
     throw httpError(400, 'full_name, whatsapp and email are required');
@@ -99,10 +84,6 @@ function validateApplication(source) {
   return { full_name: fullName, whatsapp, email };
 }
 
-/**
- * Counts per status for the admin header. Independent of the active filter, so
- * the badges stay put while the list is filtered.
- */
 async function summarize() {
   const rows = await Volunteer.aggregate([
     { $group: { _id: '$status', count: { $sum: 1 } } },
@@ -118,8 +99,6 @@ async function summarize() {
   return summary;
 }
 
-// POST /api/volunteers  (multipart: `data` JSON + `ktp` image)
-// authenticate runs before the upload, so nobody can write files without a token.
 router.post('/', authenticate, uploadKtp.single('ktp'), async (req, res, next) => {
   const uploaded = req.file;
   let saved = false;
@@ -146,8 +125,6 @@ router.post('/', authenticate, uploadKtp.single('ktp'), async (req, res, next) =
         ktp_file: uploaded.filename,
       });
     } else if (existing.status === 'rejected') {
-      // Applying again after a rejection: the same document goes back to
-      // pending. The status condition keeps two quick taps from both winning.
       volunteer = await Volunteer.findOneAndUpdate(
         { _id: existing._id, status: 'rejected' },
         {
@@ -173,8 +150,6 @@ router.post('/', authenticate, uploadKtp.single('ktp'), async (req, res, next) =
 
     saved = true;
 
-    // The previous photo is only removed after the new state is stored, so a
-    // failed save never leaves the application without its KTP.
     if (oldKtpFile && oldKtpFile !== uploaded.filename) {
       await removeKtpFile(oldKtpFile).catch((err) => {
         console.error('Failed to remove old KTP file:', err.message);
@@ -183,12 +158,10 @@ router.post('/', authenticate, uploadKtp.single('ktp'), async (req, res, next) =
 
     res.status(201).json({ data: volunteer.toPublic() });
   } catch (err) {
-    // Never leave an orphaned identity document behind when the request fails.
     if (uploaded && !saved) {
       await removeKtpFile(uploaded.filename).catch(() => {});
     }
 
-    // Two first-time submits at once: the unique user_id index lets one through.
     if (err.code === 11000) {
       return next(httpError(409, 'You already have an application'));
     }
@@ -197,14 +170,12 @@ router.post('/', authenticate, uploadKtp.single('ktp'), async (req, res, next) =
   }
 });
 
-// GET /api/volunteers/me  (the signed-in user's own application, or null)
 router.get('/me', authenticate, async (req, res) => {
   const volunteer = await Volunteer.findOne({ user_id: req.user.user_id });
 
   res.json({ data: volunteer ? volunteer.toPublic() : null });
 });
 
-// GET /api/volunteers  (admin: review queue; ?status=pending by default, or "all")
 router.get('/', authenticate, requireRole('admin'), async (req, res) => {
   const rawStatus = req.query.status;
   const statusFilter =
@@ -237,20 +208,16 @@ router.get('/', authenticate, requireRole('admin'), async (req, res) => {
   });
 });
 
-// GET /api/volunteers/:id/ktp  (admin or the applicant; everybody else gets 404)
 router.get('/:id/ktp', authenticate, async (req, res, next) => {
   const volunteer = await Volunteer.findOne({ volunteer_id: String(req.params.id) });
 
   const allowed =
     volunteer && (req.user.role === 'admin' || volunteer.user_id === req.user.user_id);
 
-  // 404 (not 403) so the existence of someone else's application is not revealed.
   if (!allowed) {
     return next(httpError(404, 'Volunteer application not found'));
   }
 
-  // The name comes from the database: serve it only when it has the exact shape
-  // this server generates, so a bad value can never point outside the folder.
   if (!isKtpFilename(volunteer.ktp_file)) {
     return next(httpError(404, 'KTP file not found'));
   }
@@ -274,7 +241,6 @@ router.get('/:id/ktp', authenticate, async (req, res, next) => {
   );
 });
 
-// PATCH /api/volunteers/:id/review  (admin: approve or reject a pending application)
 router.patch('/:id/review', authenticate, requireRole('admin'), async (req, res, next) => {
   const { decision, reason } = req.body || {};
 
@@ -294,8 +260,6 @@ router.patch('/:id/review', authenticate, requireRole('admin'), async (req, res,
 
   const volunteerId = String(req.params.id);
 
-  // Only a pending application can be decided, and the condition is part of the
-  // update itself, so two admins cannot both decide the same application.
   const updated = await Volunteer.findOneAndUpdate(
     { volunteer_id: volunteerId, status: 'pending' },
     {
@@ -321,8 +285,6 @@ router.patch('/:id/review', authenticate, requireRole('admin'), async (req, res,
     return next(httpError(404, 'Volunteer application not found'));
   }
 
-  // Sending the same decision again is a no-op, so a retry after a lost
-  // response stays harmless.
   if (current.status === decision) {
     return res.json({ data: current.toPublic() });
   }

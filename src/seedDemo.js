@@ -6,12 +6,6 @@ const { connectDB } = require('./config/db');
 const FoodItemListing = require('./models/FoodItemListing');
 const User = require('./models/User');
 
-// Short-lived listings for the live demo. Each one is approved, available and
-// expires a few minutes after the script runs, so the countdown timer, the
-// "expired" state and the archive can all be shown in one sitting. Run it right
-// before the demo and again whenever the three listings have run out.
-//
-// Owners are the Maya and Budi accounts from `npm run seed`.
 const MINUTE = 60 * 1000;
 
 const DEMO_LISTINGS = [
@@ -62,11 +56,6 @@ const DEMO_LISTINGS = [
   },
 ];
 
-/**
- * Turns the compact definitions above into full documents (same shape as the
- * stored listings). Dates are relative to `now`: created and approved right now,
- * expiring `minutes` later.
- */
 function buildDemoListings(now = new Date()) {
   return DEMO_LISTINGS.map((def) => ({
     food_id: def.food_id,
@@ -111,7 +100,6 @@ function clock(date) {
 async function seedDemo() {
   await connectDB();
 
-  // Wait for the unique food_id index before inserting.
   await FoodItemListing.init();
 
   const ownerIds = [...new Set(DEMO_LISTINGS.map((def) => def.contributor_id))];
@@ -129,8 +117,6 @@ async function seedDemo() {
   const listings = buildDemoListings(now);
 
   for (const listing of listings) {
-    // A previous run may already have been archived once it expired. Remove that
-    // copy (and any renamed "food_live01~<id>" leftovers) so the demo id is free.
     await FoodItemListing.Expired.deleteMany({
       food_id: new RegExp(`^${listing.food_id}(~.*)?$`),
     });
@@ -138,7 +124,6 @@ async function seedDemo() {
     const existing = await FoodItemListing.findOne({ food_id: listing.food_id });
 
     if (existing) {
-      // Same food_id: refresh it instead of duplicating it.
       existing.set(listing);
       await existing.save();
     } else {

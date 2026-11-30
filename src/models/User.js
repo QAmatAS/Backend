@@ -3,9 +3,6 @@ const mongoose = require('mongoose');
 
 const ROLES = ['contributor', 'admin'];
 
-// Human readable id, e.g. "usr_9842a7f1". Food listings reference this value in
-// contributor_id, so it is the real link between a listing and its owner. The
-// Mongo _id remains the technical primary key.
 function generateUserId() {
   return `usr_${crypto.randomBytes(4).toString('hex')}`;
 }
@@ -30,7 +27,6 @@ const personalInfoSchema = new mongoose.Schema(
       maxlength: [500, 'bio must be at most 500 characters'],
       default: '',
     },
-    // Rendered as the WhatsApp button on the listing detail screen.
     phone: {
       type: String,
       trim: true,
@@ -47,8 +43,6 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'user_id is required'],
       unique: true,
-      // Sparse so the unique index can be built before older documents without a
-      // user_id have been backfilled (npm run migrate:user-ids).
       sparse: true,
       trim: true,
       maxlength: [64, 'user_id must be at most 64 characters'],
@@ -68,7 +62,6 @@ const userSchema = new mongoose.Schema(
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'email is invalid'],
     },
-    // Never selected by default, so it cannot leak through a normal query.
     passwordHash: {
       type: String,
       required: true,
@@ -92,8 +85,6 @@ const userSchema = new mongoose.Schema(
 
 userSchema.statics.generateUserId = generateUserId;
 
-// Shape sent to API clients for the signed-in user: no password hash, no
-// internal Mongo fields.
 userSchema.methods.toPublic = function toPublic() {
   const info = this.personal_info || {};
 
@@ -114,8 +105,6 @@ userSchema.methods.toPublic = function toPublic() {
   };
 };
 
-// Shape safe to show to other users (listing detail): no email, no stats, no
-// timestamps. Used from Phase 5 onwards.
 userSchema.methods.toContributor = function toContributor() {
   const info = this.personal_info || {};
 

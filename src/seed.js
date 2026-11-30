@@ -6,13 +6,9 @@ const mongoose = require('mongoose');
 const { connectDB } = require('./config/db');
 const User = require('./models/User');
 
-// Demo accounts, created once and never overwritten on later runs.
 const demoUsers = [
   { name: 'Alice', email: 'alice@example.com', password: 'password123' },
   { name: 'Bob', email: 'bob@example.com', password: 'password123' },
-  // These two user_ids are the contributor_id values used by
-  // dummy/food-listings.json, so the listings must have a real owner for the
-  // detail screen's contributor block (and its WhatsApp button) to resolve.
   {
     name: 'Maya Lin',
     email: 'maya@example.com',
@@ -40,11 +36,9 @@ const demoUsers = [
 async function seed() {
   await connectDB();
 
-  // Wait for the unique email index before upserting.
   await User.init();
 
   for (const demo of demoUsers) {
-    // $setOnInsert keeps re-runs from resetting passwords or profile edits.
     const result = await User.updateOne(
       { email: demo.email },
       {

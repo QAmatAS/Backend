@@ -1,8 +1,3 @@
-/**
- * Small helpers shared by the query routes, so validation behaves the same
- * everywhere (same error shape, same messages).
- */
-
 function httpError(status, message) {
   const error = new Error(message);
   error.status = status;
@@ -13,10 +8,6 @@ function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Validates an optional enum query parameter. Returns null when absent, so a
- * typo produces 400 instead of a silently empty page.
- */
 function parseEnumParam(value, allowed, field) {
   if (value === undefined || value === null || value === '') return null;
 

@@ -1,8 +1,3 @@
-// Centralized error handler. Express recognizes it by the 4-argument signature.
-// Express 5 forwards rejected promises from async route handlers here automatically.
-
-// A duplicate-key error is only meaningful with the field that collided, so map
-// each unique field to its own message instead of assuming email.
 const DUPLICATE_KEY_MESSAGES = {
   email: 'Email is already registered',
   user_id: 'user_id is already registered',

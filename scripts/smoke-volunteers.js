@@ -1,13 +1,3 @@
-// End-to-end check of the volunteer (NGO) API against a RUNNING server.
-//
-//   node scripts/smoke-volunteers.js                       (http://localhost:3000)
-//   node scripts/smoke-volunteers.js https://ralwa.honeyotu.my.id
-//
-// Needs: Node 18+ and the demo accounts (npm run seed + npm run seed:admin).
-// The KTP image is a tiny PNG built into this script. It registers two throw-away accounts (applicant and
-// outsider) so it does not depend on, or disturb, the demo applications.
-// Leftovers: two test users and one approved application named "Smoke ...".
-// A valid 1x1 PNG, so the script needs no image file next to it.
 const SAMPLE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64'
@@ -39,9 +29,7 @@ async function run(baseArg) {
     let parsed = null;
     try {
       parsed = JSON.parse(buf.toString());
-    } catch {
-      /* binary or empty body */
-    }
+    } catch {}
     return { status: res.status, json: parsed, buf, headers: res.headers };
   }
 
@@ -78,7 +66,6 @@ async function run(baseArg) {
   const good = { full_name: 'Smoke Pelamar', whatsapp: '0812-3456-7890', email: 'Smoke@Example.com' };
   const apply = (token, f) => call('POST', '/api/volunteers', token, { form: f });
 
-  // --- applying
   let r = await apply(null, form(good));
   check('apply without token -> 401', r.status === 401, r.status);
   r = await apply(adminToken, form(good));
@@ -106,7 +93,6 @@ async function run(baseArg) {
   r = await apply(applicant, form(good));
   check('second application while pending -> 409', r.status === 409, [r.status, message(r)]);
 
-  // --- reading
   r = await call('GET', '/api/volunteers/me', applicant);
   check('/me returns the pending application', r.status === 200 && r.json.data && r.json.data.volunteer_id === mine.volunteer_id, r.json);
   r = await call('GET', '/api/volunteers/me', outsider);
@@ -119,7 +105,6 @@ async function run(baseArg) {
   r = await call('GET', '/api/volunteers?status=bogus', adminToken);
   check('queue with invalid status -> 400', r.status === 400, r.status);
 
-  // --- KTP privacy
   r = await call('GET', mine.ktp_url, applicant);
   check('owner downloads the KTP (same bytes)', r.status === 200 && Buffer.compare(r.buf, sample) === 0, r.status);
   check('KTP is not cacheable', /no-store/.test(r.headers.get('cache-control') || ''), r.headers.get('cache-control'));
@@ -132,7 +117,6 @@ async function run(baseArg) {
   r = await call('GET', '/uploads/ktp/anything.png');
   check('KTP folder is not public under /uploads', r.status === 404, r.status);
 
-  // --- review
   const review = (id, token, json) => call('PATCH', `/api/volunteers/${id}/review`, token, { json });
   r = await review(mine.volunteer_id, applicant, { decision: 'approved' });
   check('review as contributor -> 403', r.status === 403, r.status);
@@ -149,7 +133,6 @@ async function run(baseArg) {
   r = await call('GET', '/api/volunteers/me', applicant);
   check('applicant sees the rejection reason', r.json.data && r.json.data.review.rejection_reason === 'Foto KTP buram', r.json);
 
-  // --- re-apply + approve
   r = await apply(applicant, form({ ...good, full_name: 'Smoke Pelamar Baru' }));
   check('re-apply after rejection -> 201, same application, pending', r.status === 201 && r.json.data.volunteer_id === mine.volunteer_id && r.json.data.status === 'pending' && r.json.data.review.rejection_reason === null, [r.status, message(r)]);
   r = await call('GET', mine.ktp_url, applicant);
